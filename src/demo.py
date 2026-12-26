@@ -118,11 +118,19 @@ def recommend_for_new_user(
 
 
 def recommend_for_known_user(
-    user_id: str, data: dict[str, pd.DataFrame], top_k: int = TOP_K
+    user_id: str,
+    data: dict[str, pd.DataFrame],
+    top_k: int = TOP_K,
+    exposure_weight: float = 0.10,
 ) -> dict[str, pd.DataFrame]:
     """Baseline and proposed tables for a user already in the synthetic table."""
     return recommend_for_user(
-        user_id, data["products"], data["users"], data["interactions"], top_k=top_k
+        user_id,
+        data["products"],
+        data["users"],
+        data["interactions"],
+        top_k=top_k,
+        exposure_weight=exposure_weight,
     )
 
 

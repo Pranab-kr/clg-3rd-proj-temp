@@ -125,3 +125,25 @@ def test_new_user_baseline_uses_catalog_history_but_proposed_needs_none(data):
     pd.testing.assert_frame_equal(result["baseline"], expected)
     assert not result["baseline"]["is_new_item"].any()
     assert result["proposed"]["is_new_item"].any()
+
+
+def test_known_user_path_respects_exposure_weight(data):
+    zero = recommend_for_known_user("u0002", data, exposure_weight=0.0)["proposed"]
+    boosted = recommend_for_known_user("u0002", data, exposure_weight=0.25)["proposed"]
+    assert (zero["exposure_component"] == 0.0).all()
+    assert (boosted["exposure_component"] > 0.0).any()
+
+
+def test_streamlit_existing_user_mode_applies_exposure_slider():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=60).run()
+    app.sidebar.radio[0].set_value("Existing synthetic user").run()
+    app.sidebar.selectbox[0].set_value("u0002").run()
+    assert not app.exception
+    app.sidebar.slider[0].set_value(0.0).run()
+    zero_scores = app.dataframe[1].value["score"].tolist()
+    app.sidebar.slider[0].set_value(0.25).run()
+    boosted_scores = app.dataframe[1].value["score"].tolist()
+    assert not app.exception
+    assert zero_scores != boosted_scores

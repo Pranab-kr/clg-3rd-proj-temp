@@ -222,3 +222,18 @@ def test_missing_values_in_optional_numeric_metadata_use_safe_defaults():
     assert len(proposed) == 3
     assert baseline["score"].notna().all()
     assert proposed["score"].notna().all()
+
+
+def test_recommend_for_user_forwards_exposure_weight():
+    products, interactions, users = _controlled_fixture()
+
+    no_boost = recommend_for_user(
+        "new-user", products, users, interactions, top_k=3, exposure_weight=0.0
+    )["proposed"].set_index("product_id")
+    max_boost = recommend_for_user(
+        "new-user", products, users, interactions, top_k=3, exposure_weight=0.25
+    )["proposed"].set_index("product_id")
+
+    assert no_boost.loc["new-tv", "exposure_component"] == pytest.approx(0.0)
+    assert max_boost.loc["new-tv", "exposure_component"] == pytest.approx(0.25)
+    assert max_boost.loc["new-tv", "score"] > no_boost.loc["new-tv", "score"]

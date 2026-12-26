@@ -100,7 +100,10 @@ def validate_users(users: pd.DataFrame) -> list[str]:
         if error := _numeric_range_error(users, column, 0, None):
             errors.append(error)
     if {"budget_min", "budget_max"} <= set(users.columns):
-        if (users["budget_min"] >= users["budget_max"]).any():
+        budget_min = pd.to_numeric(users["budget_min"], errors="coerce")
+        budget_max = pd.to_numeric(users["budget_max"], errors="coerce")
+        valid = budget_min.notna() & budget_max.notna()
+        if (budget_min[valid] >= budget_max[valid]).any():
             errors.append("budget_min must be less than budget_max")
     return errors
 

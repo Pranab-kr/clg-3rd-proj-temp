@@ -106,3 +106,95 @@ def test_product_feature_token_order_is_canonical():
     second_matrix, _ = build_product_matrix(equivalent)
 
     np.testing.assert_array_equal(first_matrix, second_matrix)
+
+
+def test_partial_feature_selection_matches_overlapping_product_specs():
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    products = pd.DataFrame(
+        [
+            {
+                "category": "Television",
+                "key_specifications": "4K|HDR",
+                "price": 700.0,
+                "discount": 0.1,
+                "rating": 4.4,
+                "warranty_years": 2,
+                "value_score": 0.7,
+                "brand_age_years": 10,
+                "product_age_years": 2,
+                "review_count": 200,
+            },
+            {
+                "category": "Television",
+                "key_specifications": "120Hz|Smart TV",
+                "price": 700.0,
+                "discount": 0.1,
+                "rating": 4.4,
+                "warranty_years": 2,
+                "value_score": 0.7,
+                "brand_age_years": 10,
+                "product_age_years": 2,
+                "review_count": 200,
+            },
+        ]
+    )
+    matrix, encoder = build_product_matrix(products)
+    profile = build_user_profile(
+        {
+            "preferred_category": "Television",
+            "budget_min": 500,
+            "budget_max": 900,
+            "preferred_features": ["4K"],
+        },
+        encoder,
+    )
+    sims = cosine_similarity(matrix, profile).ravel()
+
+    assert sims[0] > sims[1]
+
+
+def test_user_profile_does_not_bias_similarity_toward_zero_review_new_brands():
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    products = pd.DataFrame(
+        [
+            {
+                "category": "Television",
+                "key_specifications": "4K|HDR",
+                "price": 700.0,
+                "discount": 0.1,
+                "rating": 4.5,
+                "warranty_years": 2,
+                "value_score": 0.75,
+                "brand_age_years": 1,
+                "product_age_years": 0,
+                "review_count": 0,
+            },
+            {
+                "category": "Television",
+                "key_specifications": "4K|HDR",
+                "price": 700.0,
+                "discount": 0.1,
+                "rating": 4.5,
+                "warranty_years": 2,
+                "value_score": 0.75,
+                "brand_age_years": 20,
+                "product_age_years": 4,
+                "review_count": 2000,
+            },
+        ]
+    )
+    matrix, encoder = build_product_matrix(products)
+    profile = build_user_profile(
+        {
+            "preferred_category": "Television",
+            "budget_min": 500,
+            "budget_max": 900,
+            "preferred_features": "4K|HDR",
+        },
+        encoder,
+    )
+    sims = cosine_similarity(matrix, profile).ravel()
+
+    assert sims[0] == pytest.approx(sims[1])

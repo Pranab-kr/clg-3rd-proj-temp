@@ -241,6 +241,7 @@ def recommend_for_user(
     users: pd.DataFrame,
     interactions: pd.DataFrame,
     top_k: int = TOP_K,
+    exposure_weight: float = 0.10,
 ) -> dict[str, pd.DataFrame]:
     """Return baseline and proposed recommendations for a known or new user."""
     _validate_products(products)
@@ -251,5 +252,11 @@ def recommend_for_user(
     preferences = _user_preferences(user_id, users, products, interactions)
     return {
         "baseline": popular_recommendations(products, interactions, top_k=top_k),
-        "proposed": cold_start_recommendations(products, interactions, preferences, top_k=top_k),
+        "proposed": cold_start_recommendations(
+            products,
+            interactions,
+            preferences,
+            top_k=top_k,
+            exposure_weight=exposure_weight,
+        ),
     }

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -76,21 +77,62 @@ def _normalise_feature_value(value: Any) -> str:
     return "|".join(tokens) or "Unknown"
 
 
+def _split_feature_tokens(value: Any) -> list[str]:
+    normalised = _normalise_feature_value(value)
+    return [token for token in normalised.split("|") if token]
+
+
+class _MultiTokenEncoder(BaseEstimator, TransformerMixin):
+    """Multi-hot encoder for pipe-delimited specification tokens."""
+
+    def fit(self, X: pd.DataFrame | np.ndarray, y: Any = None) -> "_MultiTokenEncoder":
+        values = np.asarray(X, dtype=object).ravel()
+        tokens = sorted(
+            {
+                token
+                for value in values
+                for token in _split_feature_tokens(value)
+                if token != "Unknown"
+            }
+        )
+        self.tokens_ = tuple(tokens) if tokens else ("Unknown",)
+        self._token_to_index = {token: idx for idx, token in enumerate(self.tokens_)}
+        return self
+
+    def transform(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        values = np.asarray(X, dtype=object).ravel()
+        encoded = np.zeros((len(values), len(self.tokens_)), dtype=float)
+        allow_unknown = self.tokens_ == ("Unknown",)
+        for row_idx, value in enumerate(values):
+            for token in _split_feature_tokens(value):
+                if token == "Unknown" and not allow_unknown:
+                    continue
+                col_idx = self._token_to_index.get(token)
+                if col_idx is not None:
+                    encoded[row_idx, col_idx] = 1.0
+        return encoded
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        return np.asarray(self.tokens_, dtype=object)
+
+
 def build_product_matrix(products: pd.DataFrame) -> tuple[np.ndarray, object]:
     """Encode product metadata into a finite, reusable numeric matrix.
 
-    Categorical fields use one-hot encoding and numeric fields are standardized
-    together. The returned fitted transformer is accepted by
-    :func:`build_user_profile` for a zero-interaction new user.
+    Category uses one-hot encoding, pipe-delimited specifications use multi-hot
+    token encoding, and numeric fields are standardized together. The returned
+    fitted transformer is accepted by :func:`build_user_profile` for a
+    zero-interaction new user.
     """
     frame = _as_feature_frame(products)
     encoder = ColumnTransformer(
         transformers=[
             (
-                "categorical",
+                "category",
                 OneHotEncoder(handle_unknown="ignore", sparse_output=False, dtype=float),
-                list(CATEGORICAL_FEATURES),
+                ["category"],
             ),
+            ("specifications", _MultiTokenEncoder(), ["key_specifications"]),
             ("numeric", StandardScaler(), list(NUMERIC_FEATURES)),
         ],
         remainder="drop",
@@ -100,8 +142,13 @@ def build_product_matrix(products: pd.DataFrame) -> tuple[np.ndarray, object]:
     if not np.isfinite(matrix).all():
         raise ValueError("product features must produce finite values")
 
+    numeric_scaler = encoder.named_transformers_["numeric"]
     encoder.feature_input_columns_ = tuple(CATEGORICAL_FEATURES + NUMERIC_FEATURES)
     encoder.numeric_defaults_ = dict(_DEFAULT_NUMERIC_VALUES)
+    encoder.user_profile_numeric_defaults_ = {
+        column: float(mean)
+        for column, mean in zip(NUMERIC_FEATURES, numeric_scaler.mean_)
+    }
     return matrix, encoder
 
 
@@ -131,7 +178,11 @@ def build_user_profile(user_preferences: dict, feature_encoder: object) -> np.nd
     preferred_features = _normalise_feature_value(
         user_preferences.get("preferred_features", "Unknown")
     )
-    defaults = getattr(feature_encoder, "numeric_defaults_", _DEFAULT_NUMERIC_VALUES)
+    defaults = getattr(
+        feature_encoder,
+        "user_profile_numeric_defaults_",
+        getattr(feature_encoder, "numeric_defaults_", _DEFAULT_NUMERIC_VALUES),
+    )
     profile = {
         "category": category,
         "key_specifications": preferred_features,

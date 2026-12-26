@@ -70,3 +70,21 @@ def test_partial_interaction_validation_reports_schema_errors_without_raising():
     errors = validate_interactions(pd.DataFrame({"user_id": ["u1"]}))
 
     assert any("missing required columns" in error for error in errors)
+
+
+def test_user_validation_reports_non_numeric_budgets_without_raising():
+    users = pd.DataFrame(
+        {
+            "user_id": ["u1", "u2"],
+            "preferred_category": ["Television", "Phone"],
+            "budget_min": ["not-a-number", 800.0],
+            "budget_max": [1000.0, 500.0],
+            "preferred_features": ["4K", "5G"],
+            "is_new_user": [True, False],
+        }
+    )
+
+    errors = validate_users(users)
+
+    assert any("budget_min" in error and "numeric" in error for error in errors)
+    assert any("budget_min must be less than budget_max" in error for error in errors)

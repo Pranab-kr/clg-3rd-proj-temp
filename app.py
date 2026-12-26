@@ -137,7 +137,7 @@ def main() -> None:
             f"{row['preferred_features']}"
             + (" (marked as a new user)" if row.get("is_new_user", False) else "")
         )
-        _show_tables(recommend_for_known_user(user_id, data))
+        _show_tables(recommend_for_known_user(user_id, data, exposure_weight=exposure))
 
     st.divider()
     _comparison_panel()

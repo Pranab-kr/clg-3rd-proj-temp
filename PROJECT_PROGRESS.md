@@ -3,9 +3,30 @@
 **Project:** Cold-Start-Aware Electronics Recommendation System
 **Level:** Third-year semester project
 **Time budget:** 10 days, approximately 1 hour per day
-**Last updated:** 2026-11-11
-**Current phase:** Phase 8 — integration and demo preparation complete; awaiting team/HOD demo
-**Implementation status:** Phase 8 steps 1–5 and 7 complete. Step 6 (show the demo to the team and HOD, record feedback) is pending and is a human step. Report and PPT (Phase 9) must not start until the user confirms the demo is approved.
+**Last updated:** 2026-12-25
+**Current phase:** Phase 8 — integration, audit fixes, and demo preparation complete; awaiting team/HOD demo
+**Implementation status:** Phase 8 steps 1–5 and 7 complete, plus post-audit bug fixes verified. Step 6 (show the demo to the team and HOD, record feedback) is pending and is a human step. Report and PPT (Phase 9) must not start until the user confirms the demo is approved.
+
+## Phase 8 audit-fix checkpoint
+
+**Date:** 2026-12-25
+
+**Changed:** `src/features.py`, `src/recommenders.py`, `src/demo.py`, `app.py`, `src/data_validation.py`, `scripts/run_experiments.py`, `tests/test_features.py`, `tests/test_recommenders.py`, `tests/test_app_smoke.py`, `tests/test_data_validation.py`, `docs/demo-script.md`, `AGENT.md`, `PROJECT_PROGRESS.md`.
+
+**Fixes applied (test-first):**
+1. **Multi-hot specification encoding & neutral user profile defaults (`src/features.py`):** Replaced exact-string `OneHotEncoder` on `key_specifications` with a pipe-delimited multi-hot encoder so partial feature selections (e.g. `"4K"`) match overlapping product specs (`"4K|HDR"`). Changed `build_user_profile` unspecified numeric defaults from hardcoded zeros (`brand_age_years=0`, `product_age_years=0`, `review_count=0`) to fitted catalog means so cosine similarity no longer has a hidden bias toward zero-review/young-brand items.
+2. **Existing-user exposure slider wiring (`src/recommenders.py`, `src/demo.py`, `app.py`):** Forwarded `exposure_weight` through `recommend_for_user` and `recommend_for_known_user` so the Streamlit sidebar slider controls Existing User mode as well as New User mode.
+3. **Validation robustness (`src/data_validation.py`):** Coerced `budget_min` and `budget_max` with `pd.to_numeric(..., errors="coerce")` before comparing bounds in `validate_users` so non-numeric values return validation error messages instead of raising `TypeError`.
+4. **Minor cleanup & repo hygiene:** Removed redundant `ax.set_ylim` call in `scripts/run_experiments.py`, removed duplicate Phase 3 section in `PROJECT_PROGRESS.md`, synced `docs/demo-script.md` with regenerated `results/recommender_comparison.csv`, recreated `.venv` (Python 3.11), and cleaned up stale `.claude/worktrees/` worktrees.
+
+**Updated experiment metrics (synthetic data, seed 42, K=5, 80 users):**
+
+| method | P@5 | R@5 | coverage | new-item exposure | relevant new items surfaced | avg rating | avg value |
+|---|---|---|---|---|---|---|---|
+| baseline | 0.0125 | 0.0625 | 0.083 | 0.000 | 0.000 | 4.494 | 0.617 |
+| proposed | 0.0050 | 0.0250 | 0.458 | 0.365 | 0.965 | 4.391 | 0.741 |
+
+**Verification:** `.venv/Scripts/python.exe scripts/generate_data.py --seed 42`, `.venv/Scripts/python.exe scripts/run_experiments.py --seed 42`, `.venv/Scripts/python.exe -m pytest -q` (81 passed), and headless Streamlit health check. Phase 9 (report/PPT) remains untouched pending team/HOD approval.
 
 ## Phase 8 checkpoint
 
@@ -147,26 +168,6 @@ Classifiers (proxy engagement label, 75/25 stratified holdout): accuracy 0.51–
 **Review fixes:** Strict malformed numeric metadata handling, deterministic feature-token canonicalization, exact cluster-label validation (including large integer and int64-boundary cases), duplicate-feature-row cluster-count validation, redundant profile assignment removal, and synchronized `AGENT.md` Phase 3/Phase 4 handoff were completed and verified.
 
 **Deferred work:** Integrating the reusable feature encoder into the baseline and proposed recommenders, plus later evaluation/UI work, remains for subsequent phases.
-
-## Phase 3 checkpoint
-
-**Date:** 2026-11-10
-
-**Files created:** `src/features.py`, `src/clustering.py`, `tests/test_features.py`, and `tests/test_clustering.py`.
-
-**Feature contract:** Product features use stable categorical columns `category` and `key_specifications`, plus numeric columns `price`, `discount`, `rating`, `warranty_years`, `value_score`, `brand_age_years`, `product_age_years`, and `review_count`. Categorical values use one-hot encoding with unknown-category handling and deterministic token sorting; numeric values use `StandardScaler`. Missing optional metadata receives documented finite defaults, while malformed non-missing numeric values are rejected. `build_user_profile` maps a preference-only new user into the fitted product feature space and validates numeric budget bounds.
-
-**Clustering contract:** User clusters use preferred category/features and standardized budget bounds with deterministic `KMeans(random_state=seed, n_init=10)`. Cluster counts are validated to be at least 2, no greater than the user-row count, and no greater than the number of distinct encoded feature rows. Summaries validate finite integral labels before conversion and include `cluster_id`, `count`, average budget bounds, dominant category, and common features.
-
-**Commands run:**
-
-- `/c/Users/prana/Downloads/coding/cold-start-electronics-recommender/.venv/Scripts/python.exe -m pytest tests/test_features.py tests/test_clustering.py -v` — **15 passed**.
-- `/c/Users/prana/Downloads/coding/cold-start-electronics-recommender/.venv/Scripts/python.exe -m pytest -q` — **23 passed**.
-- `git diff --check` — clean.
-
-**Review fixes:** Strict malformed numeric metadata handling, deterministic feature-token canonicalization, exact cluster-label validation (including large integer and int64-boundary cases), duplicate-feature-row cluster-count validation, redundant profile assignment removal, and synchronized `AGENT.md` Phase 3/Phase 4 handoff were completed and verified.
-
-**Deferred work:** Integrating the reusable feature encoder into the baseline and cold-start recommenders, plus later evaluation/UI work, remains for subsequent phases.
 
 ## Phase 3 review-fix checkpoint
 

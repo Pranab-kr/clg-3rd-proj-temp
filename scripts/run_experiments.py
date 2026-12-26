@@ -72,7 +72,6 @@ def _grouped_bars(ax, labels, series, colors, names) -> None:
             )
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, color=_INK, fontsize=9)
-    ax.set_ylim(0, 1.1)
     ax.set_ylim(0, 1.18)
     ax.legend(frameon=False, labelcolor=_INK, loc="upper left", ncols=2)
     _style(ax)
